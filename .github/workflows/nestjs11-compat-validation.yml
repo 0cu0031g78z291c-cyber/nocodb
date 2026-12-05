@@ -52,3 +52,46 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
           NUXT_PUBLIC_ENV: CI
         run: pnpm exec nuxt build
+      - name: Runtime smoke test (temporary SQLite)
+        shell: bash
+        env:
+          NC_DB: sqlite3://?d=/tmp/nocodb-nest11-smoke/meta.db
+          NC_APP_DATA_DIR: /tmp/nocodb-nest11-smoke
+          NC_AUTH_JWT_SECRET: ci-only-temporary-secret-not-for-production
+          NC_DISABLE_TELE: "true"
+          NC_MINIMAL_DBS: "true"
+          PORT: "8080"
+        run: |
+          set -euo pipefail
+          mkdir -p "$NC_APP_DATA_DIR"
+          node packages/nocodb/dist/bundle.js > /tmp/nocodb-nest11-smoke/server.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail -H 'Accept: application/json' http://127.0.0.1:8080/ >/tmp/nocodb-nest11-smoke/health.txt 2>/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "NocoDB process exited before becoming ready"
+              cat /tmp/nocodb-nest11-smoke/server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "NocoDB did not become ready within 120 seconds"
+            cat /tmp/nocodb-nest11-smoke/server.log
+            exit 1
+          fi
+          test -s /tmp/nocodb-nest11-smoke/meta.db
+          echo "HTTP root response:"
+          cat /tmp/nocodb-nest11-smoke/health.txt
+          echo "Temporary SQLite metadata DB created:"
+          ls -lh /tmp/nocodb-nest11-smoke/meta.db
+          echo "NocoDB runtime smoke test passed"
