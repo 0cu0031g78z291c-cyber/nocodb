@@ -4,7 +4,7 @@ import { NcError } from 'src/helpers/catchError';
 
 const V1_PATH_PREFIX = '/api/v1/{*path}';
 const V2_PATH_PREFIX = '/api/v2/{*path}';
-const NOT_FOUND_PATH_PREFIX = '/api/v:apiVersion(\\d+)/*';
+const NOT_FOUND_PATH_PREFIX = '/api/v:apiVersion/{*path}';
 
 @Controller()
 export class ApiVersionNotFoundController {
@@ -17,7 +17,7 @@ export class ApiVersionNotFoundController {
   @All(NOT_FOUND_PATH_PREFIX)
   @HttpCode(404)
   async apiVersionNotFound(@Req() req: NcRequest, @Param('apiVersion') apiVersion: string) {
-    if (!/^\\d+$/.test(apiVersion)) {
+    if (!/^\d+$/.test(apiVersion)) {
       NcError.notFound(`Cannot ${req.method} ${req.path}`);
     }
     return {
