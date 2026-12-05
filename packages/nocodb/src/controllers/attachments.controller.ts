@@ -108,15 +108,15 @@ export class AttachmentsController {
 
   // @Get(/^\/download\/(.+)$/)
   // , getCacheMiddleware(), catchError(fileRead));
-  @Get('/download/:filename(*)')
+  @Get('/download/*filename')
   // This route will match any URL that starts with
   async fileRead(
-    @Param('filename') filename: string,
+    @Param('filename') filename: string[],
     @Res() res: Response,
     @Query('filename') queryFilename?: string,
   ) {
     try {
-      const filePath = joinUnder(path.join('nc', 'uploads'), filename);
+      const filePath = joinUnder(path.join('nc', 'uploads'), ...filename);
       if (!filePath) return res.status(404).send('Not found');
 
       const file = await this.attachmentsService.getFile({ path: filePath });
@@ -146,19 +146,22 @@ export class AttachmentsController {
   }
 
   // @Get(/^\/dl\/([^/]+)\/([^/]+)\/(.+)$/)
-  @Get('/dl/:param1([a-zA-Z0-9_-]+)/:param2([a-zA-Z0-9_-]+)/:filename(*)')
+  @Get('/dl/:param1/:param2/*filename')
   // getCacheMiddleware(),
   async fileReadv2(
     @Param('param1') param1: string,
     @Param('param2') param2: string,
-    @Param('filename') filename: string,
+    @Param('filename') filename: string[],
     @Res() res: Response,
     @Query('filename') queryFilename?: string,
   ) {
     try {
+      if (!/^[a-zA-Z0-9_-]+$/.test(param1) || !/^[a-zA-Z0-9_-]+$/.test(param2)) {
+        return res.status(404).send('Not found');
+      }
       const filePath = joinUnder(
         path.join('nc', param1, param2, 'uploads'),
-        ...filename.split('/'),
+        ...filename,
       );
       if (!filePath) return res.status(404).send('Not found');
 
@@ -188,10 +191,10 @@ export class AttachmentsController {
     }
   }
 
-  @Get('/dltemp/:param(*)')
-  async fileReadv3(@Param('param') param: string, @Res() res: Response) {
+  @Get('/dltemp/*param')
+  async fileReadv3(@Param('param') param: string[], @Res() res: Response) {
     try {
-      const fullPath = await PresignedUrl.getPath(`dltemp/${param}`);
+      const fullPath = await PresignedUrl.getPath(`dltemp/${param.join('/')}`);
 
       const queryHelper = fullPath.split('?');
 
@@ -210,7 +213,7 @@ export class AttachmentsController {
         queryResponseContentEncoding = query.get('ResponseContentEncoding');
       }
 
-      const targetParam = param.split('/')[2];
+      const targetParam = param[2];
 
       const filePath = ATTACHMENT_ROOTS.includes(targetParam) ? '' : 'uploads';
 

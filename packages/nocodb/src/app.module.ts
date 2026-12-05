@@ -60,7 +60,7 @@ export const ceModuleConfig = {
 export class AppModule {
   // Global Middleware
   configure(consumer: MiddlewareConsumer) {
-    // GUI — serve frontend static files + SPA fallback (GET only, non-backend paths)
+    // GUI 窶・serve frontend static files + SPA fallback (GET only, non-backend paths)
     consumer
       .apply(GuiMiddleware)
       .exclude(
@@ -69,7 +69,7 @@ export class AppModule {
           method: RequestMethod.ALL,
         })),
       )
-      .forRoutes({ path: '*', method: RequestMethod.GET });
+      .forRoutes({ path: '{*splat}', method: RequestMethod.GET });
 
     consumer.apply(RawBodyMiddleware).forRoutes({
       path: '/api/payment/webhook',
@@ -77,22 +77,22 @@ export class AppModule {
     });
 
     consumer.apply(SignedBodyMiddleware).forRoutes({
-      path: '/api/v3/agents/*',
+      path: '/api/v3/agents/*splat',
       method: RequestMethod.POST,
     });
 
     // The App Factory's provider webhooks are signed over the bytes as sent.
     consumer.apply(SignedBodyMiddleware).forRoutes({
-      path: '/api/v2/app-factory/webhook/*',
+      path: '/api/v2/app-factory/webhook/*splat',
       method: RequestMethod.POST,
     });
 
-    consumer.apply(JsonBodyMiddleware).forRoutes('*');
+    consumer.apply(JsonBodyMiddleware).forRoutes('{*splat}');
 
-    consumer.apply(UrlEncodeMiddleware).forRoutes('*');
+    consumer.apply(UrlEncodeMiddleware).forRoutes('{*splat}');
 
     consumer
       .apply(GlobalMiddleware)
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
+      .forRoutes({ path: '{*splat}', method: RequestMethod.ALL });
   }
 }

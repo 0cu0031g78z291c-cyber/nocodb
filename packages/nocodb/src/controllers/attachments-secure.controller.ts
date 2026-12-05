@@ -101,10 +101,10 @@ export class AttachmentsSecureController {
     });
   }
 
-  @Get('/dltemp/:param(*)')
-  async fileReadv3(@Param('param') param: string, @Res() res: Response) {
+  @Get('/dltemp/*param')
+  async fileReadv3(@Param('param') param: string[], @Res() res: Response) {
     try {
-      const fullPath = await PresignedUrl.getPath(`dltemp/${param}`);
+      const fullPath = await PresignedUrl.getPath(`dltemp/${param.join('/')}`);
 
       const queryHelper = fullPath.split('?');
 
@@ -124,7 +124,7 @@ export class AttachmentsSecureController {
         queryResponseContentEncoding = query.get('ResponseContentEncoding');
       }
 
-      const targetParam = param.split('/')[2];
+      const targetParam = param[2];
 
       const filePath = ATTACHMENT_ROOTS.includes(targetParam) ? '' : 'uploads';
 

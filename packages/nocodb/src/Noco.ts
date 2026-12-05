@@ -225,6 +225,8 @@ export default class Noco {
     const trustProxy = getTrustProxyConfig();
     const expressInstance: Express = nestApp.getHttpAdapter().getInstance();
     expressInstance.set('trust proxy', trustProxy);
+    // Preserve Express 4's nested query/array parsing semantics under Nest 11 / Express 5.
+    expressInstance.set('query parser', 'extended');
     server.set('trust proxy', trustProxy);
 
     // Derive the audited client IP from Express's trust-proxy-aware `req.ip`
