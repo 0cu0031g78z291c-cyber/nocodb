@@ -1,7 +1,7 @@
 import { All, Controller, HttpCode, Req } from '@nestjs/common';
 import { NcRequest } from 'nocodb-sdk';
 
-const NOT_FOUND_PATH_PREFIX = '/api/v3/*';
+const NOT_FOUND_PATH_PREFIX = '/api/v3/{*path}';
 
 @Controller()
 export class NotFoundV3Controller {
