@@ -111,6 +111,36 @@ jobs:
           node -e 'const r=require(process.argv[1]); if(!Array.isArray(r.list)) process.exit(3)' "$NC_APP_DATA_DIR/auth-response.json"
           echo "Authenticated metadata API succeeded: HTTP $auth_status"
 
+          base_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/base-create.json" --write-out '%{http_code}' -H 'Accept: application/json' -H 'Content-Type: application/json' -H "xc-auth: $token" --data '{"title":"NestJS 11 CI CRUD validation","type":"database"}' http://127.0.0.1:8080/api/v2/meta/bases)
+          test "$base_status" = "200"
+          base_id=$(node -e 'const r=require(process.argv[1]); if(!r.id) process.exit(2); process.stdout.write(r.id)' "$NC_APP_DATA_DIR/base-create.json")
+          test -n "$base_id"
+          echo "Temporary Base creation succeeded: HTTP $base_status"
+
+          base_list_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/base-list.json" --write-out '%{http_code}' -H 'Accept: application/json' -H "xc-auth: $token" http://127.0.0.1:8080/api/v2/meta/bases/)
+          test "$base_list_status" = "200"
+          node -e 'const r=require(process.argv[1]); if(!r.list.some(x=>x.id===process.argv[2])) process.exit(3)' "$NC_APP_DATA_DIR/base-list.json" "$base_id"
+          echo "Created Base is visible in authenticated Base list"
+
+          table_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/table-create.json" --write-out '%{http_code}' -H 'Accept: application/json' -H 'Content-Type: application/json' -H "xc-auth: $token" --data '{"title":"CI Validation Table","columns":[{"title":"Name","column_name":"Name","uidt":"SingleLineText"}]}' "http://127.0.0.1:8080/api/v2/meta/bases/$base_id/tables")
+          test "$table_status" = "200"
+          table_id=$(node -e 'const r=require(process.argv[1]); if(!r.id) process.exit(2); process.stdout.write(r.id)' "$NC_APP_DATA_DIR/table-create.json")
+          test -n "$table_id"
+          echo "Temporary Table creation succeeded: HTTP $table_status"
+
+          table_list_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/table-list.json" --write-out '%{http_code}' -H 'Accept: application/json' -H "xc-auth: $token" "http://127.0.0.1:8080/api/v2/meta/bases/$base_id/tables")
+          test "$table_list_status" = "200"
+          node -e 'const r=require(process.argv[1]); if(!r.list.some(x=>x.id===process.argv[2])) process.exit(3)' "$NC_APP_DATA_DIR/table-list.json" "$table_id"
+          echo "Created Table is visible in authenticated Table list"
+
+          table_delete_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/table-delete.json" --write-out '%{http_code}' -X DELETE -H 'Accept: application/json' -H "xc-auth: $token" "http://127.0.0.1:8080/api/v2/meta/tables/$table_id")
+          test "$table_delete_status" = "200"
+          echo "Temporary Table deletion succeeded: HTTP $table_delete_status"
+
+          base_delete_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/base-delete.json" --write-out '%{http_code}' -X DELETE -H 'Accept: application/json' -H "xc-auth: $token" "http://127.0.0.1:8080/api/v2/meta/bases/$base_id")
+          test "$base_delete_status" = "200"
+          echo "Temporary Base deletion succeeded: HTTP $base_delete_status"
+
           echo "Temporary SQLite metadata DB created:"
           ls -lh "$NC_APP_DATA_DIR/noco.db"
           echo "NocoDB runtime smoke test passed"
