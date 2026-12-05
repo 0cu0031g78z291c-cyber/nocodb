@@ -94,6 +94,11 @@ jobs:
           test -s "$NC_APP_DATA_DIR/noco.db"
           echo "HTTP root response:"
           cat "$NC_APP_DATA_DIR/health.txt"
+          api_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/api-response.txt" --write-out '%{http_code}' -H 'Accept: application/json' http://127.0.0.1:8080/api/v2/meta/bases/)
+          case "$api_status" in
+            200|400|401|403) echo "NocoDB API route responded with HTTP $api_status" ;;
+            *) echo "Unexpected NocoDB API status: $api_status"; cat "$NC_APP_DATA_DIR/api-response.txt"; cat "$NC_APP_DATA_DIR/server.log"; exit 1 ;;
+          esac
           echo "Temporary SQLite metadata DB created:"
           ls -lh "$NC_APP_DATA_DIR/noco.db"
           echo "NocoDB runtime smoke test passed"
