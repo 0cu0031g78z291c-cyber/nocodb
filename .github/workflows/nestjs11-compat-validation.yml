@@ -60,6 +60,8 @@ jobs:
           NODE_ENV: production
           NC_APP_DATA_DIR: /tmp/nocodb-nest11-smoke
           NC_AUTH_JWT_SECRET: ci-only-temporary-secret-not-for-production
+          NC_ADMIN_EMAIL: ci-admin@example.invalid
+          NC_ADMIN_PASSWORD: CI-only-Temporary-Password-2026!
           NC_DISABLE_TELE: "true"
           NC_MINIMAL_DBS: "true"
           PORT: "8080"
@@ -94,11 +96,21 @@ jobs:
           test -s "$NC_APP_DATA_DIR/noco.db"
           echo "HTTP root response:"
           cat "$NC_APP_DATA_DIR/health.txt"
-          api_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/api-response.txt" --write-out '%{http_code}' -H 'Accept: application/json' http://127.0.0.1:8080/api/v2/meta/bases/)
-          case "$api_status" in
-            200|400|401|403) echo "NocoDB API route responded with HTTP $api_status" ;;
-            *) echo "Unexpected NocoDB API status: $api_status"; cat "$NC_APP_DATA_DIR/api-response.txt"; cat "$NC_APP_DATA_DIR/server.log"; exit 1 ;;
-          esac
+          unauth_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/unauth-response.txt" --write-out '%{http_code}' -H 'Accept: application/json' http://127.0.0.1:8080/api/v2/meta/bases/)
+          test "$unauth_status" = "401"
+          echo "Unauthenticated metadata API correctly rejected: HTTP $unauth_status"
+
+          login_status=$(curl --silent --show-error --cookie-jar "$NC_APP_DATA_DIR/cookies.txt" --output "$NC_APP_DATA_DIR/login-response.json" --write-out '%{http_code}' -H 'Accept: application/json' -H 'Content-Type: application/json' --data '{"email":"ci-admin@example.invalid","password":"CI-only-Temporary-Password-2026!"}' http://127.0.0.1:8080/api/v2/auth/user/signin)
+          test "$login_status" = "200"
+          token=$(node -e 'const r=require(process.argv[1]); if(!r.token) process.exit(2); process.stdout.write(r.token)' "$NC_APP_DATA_DIR/login-response.json")
+          test -n "$token"
+          echo "Temporary admin sign-in succeeded: HTTP $login_status"
+
+          auth_status=$(curl --silent --show-error --output "$NC_APP_DATA_DIR/auth-response.json" --write-out '%{http_code}' -H 'Accept: application/json' -H "xc-auth: $token" http://127.0.0.1:8080/api/v2/meta/bases/)
+          test "$auth_status" = "200"
+          node -e 'const r=require(process.argv[1]); if(!Array.isArray(r.list)) process.exit(3)' "$NC_APP_DATA_DIR/auth-response.json"
+          echo "Authenticated metadata API succeeded: HTTP $auth_status"
+
           echo "Temporary SQLite metadata DB created:"
           ls -lh "$NC_APP_DATA_DIR/noco.db"
           echo "NocoDB runtime smoke test passed"
