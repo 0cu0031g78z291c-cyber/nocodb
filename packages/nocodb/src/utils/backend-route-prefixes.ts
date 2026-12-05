@@ -15,13 +15,13 @@ export const backendRoutePrefixes = [
   '/.well-known',
 ];
 
-// path-to-regexp v3 (used by NestJS .exclude()): '/*' is a literal asterisk,
-// NOT a wildcard. Use '/:path*' for prefix matching across sub-paths.
+// NestJS 11 uses path-to-regexp v8 syntax. A braced wildcard matches both
+// the prefix itself and any nested path (for example, /api and /api/v1/...).
 export const backendRouteExcludePatterns = [
-  ...backendRoutePrefixes.map((p) => p + '/:path*'),
+  ...backendRoutePrefixes.map((p) => p + '/{*path}'),
   // /nc is a frontend route prefix (/nc/{baseId}, /nc/integrations, /nc/feed, etc.)
-  // but old-datas controller has API endpoints at /nc/:baseId/api/v1/* — exclude only those.
-  '/nc/:baseId/api/v1/:path*',
+  // but old-datas controller has API endpoints at /nc/:baseId/api/v1/... — exclude only those.
+  '/nc/:baseId/api/v1/{*path}',
   // The per-app MCP endpoint. Not under any backend prefix, so without this the
   // GUI middleware answers `POST /mcp` on an app origin with the console SPA
   // shell.
