@@ -1,0 +1,54 @@
+name: NestJS 11 Compatibility Validation
+on:
+  push:
+    branches:
+      - ci/nestjs11-compat-20261205
+    paths:
+      - "packages/nocodb/**"
+      - "packages/nocodb-sdk/**"
+      - "packages/nc-gui/**"
+      - "packages/noco-integrations/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/nestjs11-compat-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nestjs11-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (nocodb + nc-gui) on GitHub-hosted Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - name: Remove use-node-version line from .npmrc
+        run: sed -i '/^use-node-version/d' .npmrc
+      - name: Bootstrap
+        run: pnpm bootstrap
+      - name: Build backend
+        working-directory: ./packages/nocodb
+        run: pnpm exec rspack --config rspack.config.js
+      - name: Build frontend
+        working-directory: ./packages/nc-gui
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          NUXT_PUBLIC_ENV: CI
+        run: pnpm exec nuxt build
